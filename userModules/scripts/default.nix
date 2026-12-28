@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  host,
   ...
 }: let
   # claudequick's prompt. GTK3 hides placeholder text while the entry has focus (always,
@@ -74,6 +75,31 @@ with lib; {
   };
   config = mkIf config.modules.user.scripts.enable {
     home.packages = with pkgs; [
+      # Rebuilds this machine. The host is baked in at build time rather than read from
+      # the hostname, so the laptop and desktop can't build each other's config
+      (writeShellScriptBin "rebuild" ''
+        FLAKE="''${NIXCONFIG:-$HOME/p/nixconfig}"
+        ACTION="''${1:-switch}"
+        [ $# -gt 0 ] && shift
+
+        case "$ACTION" in
+          switch|boot|test) SUDO=sudo ;;
+          build|dry-build) SUDO= ;;
+          *)
+            echo "usage: rebuild [switch|boot|test|build|dry-build] [nixos-rebuild options]" >&2
+            exit 1
+            ;;
+        esac
+
+        if ! [ -f "$FLAKE/flake.nix" ]; then
+          echo "No flake at $FLAKE, set NIXCONFIG to where nixconfig is cloned" >&2
+          exit 1
+        fi
+
+        echo "$ACTION: ${host} ($FLAKE)"
+        exec $SUDO nixos-rebuild "$ACTION" --flake "$FLAKE#${host}" "$@"
+      '')
+
       (writeShellScriptBin "opengithub" ''
 
         cd $(tmux run "echo #{pane_start_path}")
