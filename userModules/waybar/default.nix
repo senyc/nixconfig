@@ -208,7 +208,6 @@
             ];
             "modules-right" = [
               "group/sound"
-              "battery"
               "tray"
               "battery"
             ];
@@ -221,8 +220,8 @@
                 "*" = 6;
               };
               activate-only = false;
-              on-scroll-up = "hyprctl dispatch workspace e+1";
-              on-scroll-down = "hyprctl dispatch workspace e-1";
+              on-scroll-up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'";
+              on-scroll-down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'";
               format-icons = {
                 "1" = "e";
                 "2" = "t";
@@ -230,6 +229,7 @@
                 "4" = "m";
                 "5" = "o";
                 "6" = "n";
+                "7" = "a";
               };
             };
 

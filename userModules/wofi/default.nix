@@ -15,6 +15,8 @@
         height = "19%";
         sort_order = "alphabetical";
         insensitive = true;
+        key_down = "Down,Ctrl-n";
+        key_up = "Up,Ctrl-p";
       };
     };
   };

@@ -2,6 +2,7 @@
   pkgs,
   config,
   lib,
+  host,
   ...
 }: {
   options = {
@@ -13,208 +14,266 @@
     lib.mkIf config.modules.user.hyprland.enable {
       wayland.windowManager.hyprland = {
         enable = true;
+        configType = "lua";
         settings = {
-          general = {
-            gaps_in = 4;
-            gaps_out = "4, 8, 8, 8";
-            border_size = 1;
-            layout = "dwindle";
-            "col.active_border" = "0xff7f849c";
-          };
-          cursor = {
-            inactive_timeout = 10;
-          };
-          input = {
-            follow_mouse = 1;
-            touchpad = {
-              natural_scroll = false;
+          config = {
+            general = {
+              gaps_in = 4;
+              gaps_out = {
+                top = 4;
+                right = 8;
+                bottom = 8;
+                left = 8;
+              };
+              border_size = 1;
+              layout = "dwindle";
+              col.active_border = "0xff7f849c";
             };
-            force_no_accel = true;
-            sensitivity = 0.8; # -1.0 - 1.0, 0 means no modification.
-            kb_options = "caps:escape";
-          };
-          ecosystem.no_update_news = true;
-          misc = {
-            focus_on_activate = true;
-            enable_swallow = true;
-            disable_hyprland_logo = true;
-            disable_splash_rendering = true;
-            vrr = 1;
-          };
-          decoration = {
-            rounding = 5;
-            shadow = {
-              range = 30;
-              render_power = 3;
+            cursor = {
+              inactive_timeout = 10;
+            };
+            input = {
+              follow_mouse = 1;
+              touchpad.natural_scroll = false;
+              force_no_accel = true;
+              sensitivity = 0.8; # -1.0 - 1.0, 0 means no modification.
+              kb_options = "caps:escape";
+            };
+            ecosystem.no_update_news = true;
+            misc = {
+              focus_on_activate = true;
+              enable_swallow = true;
+              disable_hyprland_logo = true;
+              disable_splash_rendering = true;
+              vrr = 1;
+            };
+            decoration = {
+              rounding = 5;
+              shadow = {
+                range = 30;
+                render_power = 3;
+              };
+            };
+            # Animations are disabled, so the previous custom bezier/animation
+            # curves were dropped along with the (inert) settings that used them.
+            animations.enabled = false;
+            dwindle = {
+              preserve_split = true; # you probably want this
+              force_split = 2;
+            };
+            debug = {
+              enable_stdout_logs = false;
+              disable_logs = true;
             };
           };
-          animations = {
-            enabled = false;
-            bezier = "myBezier, 0.25, 0.9, 0.1, 1.02";
-            animation = [
-              "windows, 1, 7, myBezier"
-              "windowsOut, 1, 7, default, popin 80%"
-              "border, 1, 10, default"
-              "borderangle, 1, 8, default"
-              "fade, 1, 7, default"
-              "workspaces, 1, 7, myBezier, slidefade"
-            ];
+
+          # Desktop monitor supports 75Hz; other hosts use Hyprland's default
+          monitor = lib.mkIf (host == "nixos") {
+            output = "DP-3";
+            mode = "2560x1440@75";
+            position = "0x0";
+            scale = 1;
           };
-          dwindle = {
-            pseudotile = true; # master switch for pseudotiling. Enabling is bound to mod + P in the keybinds section below
-            preserve_split = true; # you probably want this
-            force_split = 2;
+
+          workspace_rule = {
+            workspace = "1";
+            default = true;
           };
-          "$mod" = "SUPER";
-          "$browser" = "firefox";
-          "$altbrowser" = "chromium --new-window";
-          "$terminal" = "foot";
-          bind =
-            [
-              "$mod, Q, exec, $terminal"
-              "$mod, B, exec, $browser"
 
-              "$mod, X, killactive,"
-              "$mod SHIFT CONTROL, M, exit,"
-              "$mod, F, fullscreen, 1"
-              "$mod SHIFT, F, fullscreen, 0"
-              "$mod, bracketleft, changegroupactive, b"
-              "$mod, bracketright, changegroupactive, f"
-
-              "$mod, H, movefocus, l"
-              "$mod, L, movefocus, r"
-              "$mod, K, movefocus, u"
-              "$mod, J, movefocus, d"
-
-              "$mod SHIFT, H, movewindow, l"
-              "$mod SHIFT, L, movewindow, r"
-              "$mod SHIFT, K, movewindow, u"
-              "$mod SHIFT, J, movewindow, d"
-              "$mod, P, pseudo, "
-
-              "$mod, SEMICOLON, exec, pkill wofi || wofi --show=run"
-              "$mod, s, exec, search"
-              "$mod, c, exec, ${pkgs.mako}/bin/makoctl dismiss --all"
-            ]
-            ++ [
-              # Scroll through existing workspaces with mod + scroll
-              "$mod, mouse_down, workspace, e+1"
-              "$mod, mouse_up, workspace, e-1"
-              # Terminal
-              "$mod, E, workspace, 1"
-              "$mod SHIFT, E, movetoworkspace, 1"
-              "$mod CONTROL, E, movetoworkspacesilent, 1"
-              # Test
-              #
-              # This should only contain chrome windows
-              #
-              # This should be for things in active development
-              # Some examples include:
-              # 1. running application
-              # 2. test metrics
-              #
-              # Basically if it isn't actively being worked on it should be removed from this workspace
-              "$mod, T, workspace, 2"
-              "$mod SHIFT, T, movetoworkspace, 2"
-              "$mod CONTROL, T, movetoworkspacesilent, 2"
-              # Browser
-              # These can be things that hang around and do not need to be actively worked on
-              #
-              # Some examples include:
-              # 1. Documentation related to a feature
-              # 2. Random google search
-              # 3. Email
-              # 4. Virtual meeting, etc
-              #
-              # Basically if it is on the web and does not include the three things mentioned in Test
-              "$mod, R, workspace, 3"
-              "$mod SHIFT, R, movetoworkspace, 3"
-              "$mod CONTROL, R, movetoworkspacesilent, 3"
-              # Music
-              "$mod, M, workspace, 4"
-              "$mod SHIFT, M, movetoworkspace, 4"
-              "$mod CONTROL, M, movetoworkspacesilent, 4"
-              # Other (messaging like slack)
-              "$mod, O, workspace, 5"
-              "$mod SHIFT, O, movetoworkspace, 5"
-              "$mod CONTROL, O, movetoworkspacesilent, 5"
-              # Notes (obsidian)
-              "$mod, N, workspace, 6"
-              "$mod SHIFT, N, movetoworkspace, 6"
-              "$mod CONTROL, N, movetoworkspacesilent, 6"
-            ]
-            ++ [
-              # Screenshot
-              ",Print, exec, screenshot"
-              # GIF recording (press once to start, again to stop)
-              "SHIFT, Print, exec, gifrecord"
-            ];
-          # l flag will allow for these to be used while screen is locked
-          bindl = [
-            ",XF86AudioMute, exec, ${pkgs.pamixer}/bin/pamixer -t"
-            ",XF86AudioPlay, exec, ${pkgs.playerctl}/bin/playerctl play-pause"
-            ",XF86AudioNext, exec, ${pkgs.playerctl}/bin/playerctl next"
-            ",XF86AudioPrev, exec, ${pkgs.playerctl}/bin/playerctl previous"
-          ];
-          bindle = [
-            ",XF86AudioRaiseVolume, exec, ${pkgs.pamixer}/bin/pamixer -i 2"
-            ",XF86AudioLowerVolume, exec, ${pkgs.pamixer}/bin/pamixer -d 2"
-          ];
-          bindm = [
-            "SUPER, mouse:272, movewindow"
-            "SUPER, mouse:273, resizewindow"
-          ];
-          debug = {
-            enable_stdout_logs = false;
-            disable_logs = true;
-          };
-          binde = [
-            "$mod CONTROL, L, resizeactive, 20 0"
-            "$mod CONTROL, H, resizeactive, -20 0"
-            "$mod CONTROL, K, resizeactive, 0 -20"
-            "$mod CONTROL, J, resizeactive, 0 20"
-          ];
-          # monitor = [
-          #   ",preferred,auto,1"
-          # ];
-          # monitor = [
-          #   "DP-2, 2560x1440@75, 0x0, 1"
-          # ];
-
-          # workspace = [
-          #   "1 default:true, monitor:DP-2"
-          # ];
-          workspace = [
-            "1 default:true, monitor:"
-          ];
-          windowrule = [
-            "match:class ^(spotify)$, workspace 4"
-            "match:class ^(chromium-browser)$, workspace 2"
-            "match:class ^(obsidian)$, workspace 6"
-            "match:class ^(Slack)$, workspace 5"
-            "match:class ^(.blueman-manager-wrapped)$, float on"
-            # I don't think the size works w/ever
-            "match:class ^(.blueman-manager-wrapped)$, size 50% 50%"
-            "match:title ^(Qalculate!)$, size 50% 50%"
-            "match:class ^(org.pulseaudio.pavucontrol)$, float on"
-            "match:class ^(org.pulseaudio.pavucontrol)$, size 50% 50%"
-          ];
-          exec-once = [
-            "waybar"
-            "[workspace 4 silent] spotify"
-            "[workspace 2 silent] $altbrowser"
-            "[workspace 3 silent] $browser"
-            "[workspace 6 silent] obsidian"
-            # Attaches to tmux session
-            ''sh -c 'export TMUX_TMPDIR=/run/user/1000; $terminal' ''
-
-            "${pkgs.hypridle}/bin/hypridle"
-            "${pkgs.hyprsunset}/bin/hyprsunset"
-            "hyprctl setcursor ${pointer.name} ${toString pointer.size}"
-            # Adds blueman to the bar
-            "blueman-applet"
+          window_rule = [
+            {
+              match.class = "^(spotify)$";
+              workspace = "4";
+            }
+            {
+              match.class = "^(chromium-browser)$";
+              workspace = "2";
+              # Don't let Chromium steal focus when it requests activation
+              # (e.g. Claude in Chrome driving a tab).
+              suppress_event = "activate activatefocus";
+            }
+            {
+              match.class = "^(obsidian)$";
+              workspace = "6";
+            }
+            {
+              match.class = "^(.blueman-manager-wrapped)$";
+              float = true;
+              # I don't think the size works w/ever
+              size = "50% 50%";
+            }
+            {
+              match.title = "^(Qalculate!)$";
+              size = "50% 50%";
+            }
+            {
+              match.class = "^(org.pulseaudio.pavucontrol)$";
+              float = true;
+              size = "50% 50%";
+            }
+            # Claude Desktop's main window. Ruling only the tiled window (rather than
+            # exec'ing the app onto 7) keeps the floating Quick Entry popup off workspace 7
+            {
+              match.class = "^(com\\.anthropic\\.Claude)$";
+              match.float = false;
+              workspace = "7 silent";
+            }
+            # Quick Entry: a transparent 606x470 frame around a small prompt bar, so drop
+            # the decorations that outline the empty frame and dim behind it instead
+            {
+              match.class = "^(com\\.anthropic\\.Claude)$";
+              match.float = true;
+              center = true;
+              border_size = 0;
+              no_shadow = true;
+              no_blur = true;
+              rounding = 0;
+              dim_around = true;
+              animation = "popin 90%";
+            }
           ];
         };
+
+        extraLuaFiles."bindings" = ''
+          local mod = "SUPER"
+          local browser = "firefox"
+          local altbrowser = "chromium --new-window"
+          local terminal = "foot"
+
+          hl.bind(mod .. " + Q", hl.dsp.exec_cmd(terminal))
+          hl.bind(mod .. " + B", hl.dsp.exec_cmd(browser))
+
+          hl.bind(mod .. " + X", hl.dsp.window.close())
+          hl.bind(mod .. " + SHIFT + CONTROL + M", hl.dsp.exit())
+          hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
+          hl.bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen())
+          hl.bind(mod .. " + bracketleft", hl.dsp.group.prev())
+          hl.bind(mod .. " + bracketright", hl.dsp.group.next())
+
+          hl.bind(mod .. " + H", hl.dsp.focus({ direction = "left" }))
+          hl.bind(mod .. " + L", hl.dsp.focus({ direction = "right" }))
+          hl.bind(mod .. " + K", hl.dsp.focus({ direction = "up" }))
+          hl.bind(mod .. " + J", hl.dsp.focus({ direction = "down" }))
+
+          hl.bind(mod .. " + SHIFT + H", hl.dsp.window.move({ direction = "left" }))
+          hl.bind(mod .. " + SHIFT + L", hl.dsp.window.move({ direction = "right" }))
+          hl.bind(mod .. " + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
+          hl.bind(mod .. " + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
+          hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+          hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+
+          hl.bind(mod .. " + SEMICOLON", hl.dsp.exec_cmd("pkill wofi || wofi --show=run"))
+          hl.bind(mod .. " + s", hl.dsp.exec_cmd("search"))
+          hl.bind(mod .. " + ALT + A", hl.dsp.exec_cmd("askclaude"))
+          hl.bind(mod .. " + c", hl.dsp.exec_cmd("${pkgs.mako}/bin/makoctl dismiss --all"))
+
+          -- Scroll through existing workspaces with mod + scroll
+          hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+          hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+
+          -- Terminal
+          hl.bind(mod .. " + E", hl.dsp.focus({ workspace = "1" }))
+          hl.bind(mod .. " + SHIFT + E", hl.dsp.window.move({ workspace = "1" }))
+          hl.bind(mod .. " + CONTROL + E", hl.dsp.window.move({ workspace = "1", follow = false }))
+
+          -- cloned terminal
+          hl.bind(mod .. " + I", hl.dsp.focus({ workspace = "1" }))
+          hl.bind(mod .. " + SHIFT + I", hl.dsp.window.move({ workspace = "1" }))
+          hl.bind(mod .. " + CONTROL + I", hl.dsp.window.move({ workspace = "1", follow = false }))
+
+          -- Test
+          --
+          -- This should only contain chrome windows
+          --
+          -- This should be for things in active development
+          -- Some examples include:
+          -- 1. running application
+          -- 2. test metrics
+          --
+          -- Basically if it isn't actively being worked on it should be removed from this workspace
+          hl.bind(mod .. " + T", hl.dsp.focus({ workspace = "2" }))
+          hl.bind(mod .. " + SHIFT + T", hl.dsp.window.move({ workspace = "2" }))
+          hl.bind(mod .. " + CONTROL + T", hl.dsp.window.move({ workspace = "2", follow = false }))
+
+          -- Browser
+          -- These can be things that hang around and do not need to be actively worked on
+          --
+          -- Some examples include:
+          -- 1. Documentation related to a feature
+          -- 2. Random google search
+          -- 3. Email
+          -- 4. Virtual meeting, etc
+          --
+          -- Basically if it is on the web and does not include the three things mentioned in Test
+          hl.bind(mod .. " + R", hl.dsp.focus({ workspace = "3" }))
+          hl.bind(mod .. " + SHIFT + R", hl.dsp.window.move({ workspace = "3" }))
+          hl.bind(mod .. " + CONTROL + R", hl.dsp.window.move({ workspace = "3", follow = false }))
+
+          -- Music
+          hl.bind(mod .. " + M", hl.dsp.focus({ workspace = "4" }))
+          hl.bind(mod .. " + SHIFT + M", hl.dsp.window.move({ workspace = "4" }))
+          hl.bind(mod .. " + CONTROL + M", hl.dsp.window.move({ workspace = "4", follow = false }))
+
+          -- Other (messaging like discord)
+          hl.bind(mod .. " + O", hl.dsp.focus({ workspace = "5" }))
+          hl.bind(mod .. " + SHIFT + O", hl.dsp.window.move({ workspace = "5" }))
+          hl.bind(mod .. " + CONTROL + O", hl.dsp.window.move({ workspace = "5", follow = false }))
+
+          -- Notes (obsidian)
+          hl.bind(mod .. " + N", hl.dsp.focus({ workspace = "6" }))
+          hl.bind(mod .. " + SHIFT + N", hl.dsp.window.move({ workspace = "6" }))
+          hl.bind(mod .. " + CONTROL + N", hl.dsp.window.move({ workspace = "6", follow = false }))
+
+          -- Claude (desktop app)
+          hl.bind(mod .. " + A", hl.dsp.focus({ workspace = "7" }))
+          hl.bind(mod .. " + SHIFT + A", hl.dsp.window.move({ workspace = "7" }))
+          hl.bind(mod .. " + CONTROL + A", hl.dsp.window.move({ workspace = "7", follow = false }))
+
+          -- Ask Claude Desktop in a new chat (mod + space, or double-tap Alt)
+          hl.bind(mod .. " + space", hl.dsp.exec_cmd("claudequick"))
+          hl.bind("ALT + Alt_L", hl.dsp.exec_cmd("claudequick double"), { release = true })
+
+          -- Screenshot
+          hl.bind("Print", hl.dsp.exec_cmd("screenshot"))
+          -- GIF recording (press once to start, again to stop)
+          hl.bind("SHIFT + Print", hl.dsp.exec_cmd("gifrecord"))
+
+          -- Voice dictation into the focused window (press once to start, again to type it)
+          hl.bind(mod .. " + D", hl.dsp.exec_cmd("dictate"))
+
+          -- These flags will allow for these to be used while the screen is locked
+          hl.bind("XF86AudioMute", hl.dsp.exec_cmd("${pkgs.pamixer}/bin/pamixer -t"), { locked = true })
+          hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl play-pause"), { locked = true })
+          hl.bind("XF86AudioNext", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl next"), { locked = true })
+          hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl previous"), { locked = true })
+
+          hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("${pkgs.pamixer}/bin/pamixer -i 2"), { locked = true, repeating = true })
+          hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("${pkgs.pamixer}/bin/pamixer -d 2"), { locked = true, repeating = true })
+
+          hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+          hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+          hl.bind(mod .. " + CONTROL + L", hl.dsp.window.resize({ x = 20, y = 0, relative = true }), { repeating = true })
+          hl.bind(mod .. " + CONTROL + H", hl.dsp.window.resize({ x = -20, y = 0, relative = true }), { repeating = true })
+          hl.bind(mod .. " + CONTROL + K", hl.dsp.window.resize({ x = 0, y = -20, relative = true }), { repeating = true })
+          hl.bind(mod .. " + CONTROL + J", hl.dsp.window.resize({ x = 0, y = 20, relative = true }), { repeating = true })
+
+          hl.on("hyprland.start", function()
+            hl.exec_cmd("waybar")
+            hl.exec_cmd("spotify", { workspace = "4 silent" })
+            hl.exec_cmd(altbrowser, { workspace = "2 silent" })
+            hl.exec_cmd(browser, { workspace = "3 silent" })
+            hl.exec_cmd("obsidian", { workspace = "6 silent" })
+            hl.exec_cmd("claude-desktop")
+            -- Attaches to tmux session
+            hl.exec_cmd("sh -c 'export TMUX_TMPDIR=/run/user/1000; " .. terminal .. "'")
+
+            hl.exec_cmd("${pkgs.hypridle}/bin/hypridle")
+            hl.exec_cmd("hyprctl setcursor ${pointer.name} ${toString pointer.size}")
+            -- Adds blueman to the bar
+            hl.exec_cmd("blueman-applet")
+          end)
+        '';
       };
     };
 }

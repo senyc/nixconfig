@@ -3,7 +3,71 @@
   config,
   pkgs,
   ...
-}:
+}: let
+  # claudequick's prompt. GTK3 hides placeholder text while the entry has focus (always,
+  # here), so the label is drawn as the input's background; only the input is visible so
+  # the empty result list underneath doesn't show.
+  font = "JetBrainsMono Nerd Font, JetBrainsMono NF, monospace";
+  claudePromptLabel = pkgs.writeText "claude-prompt-label.svg" ''
+    <svg xmlns="http://www.w3.org/2000/svg" width="150" height="28" viewBox="0 0 150 28">
+      <text x="0" y="20" font-family="${font}" font-size="21" fill="#d97757">✳</text>
+      <text x="26" y="19.5" font-family="${font}" font-size="16" fill="#7f849c">Ask Claude</text>
+      <text x="134" y="19.5" font-family="${font}" font-size="16" fill="#585b70">›</text>
+    </svg>
+  '';
+  # Rasterized at build time: as an SVG, GTK re-renders the text (font lookup and all) on
+  # every redraw of the input, which made typing stutter
+  claudePromptLabelPng = scale:
+    pkgs.runCommand "claude-prompt-label@${toString scale}x.png" {
+      nativeBuildInputs = [pkgs.librsvg];
+      FONTCONFIG_FILE = pkgs.makeFontsConf {
+        fontDirectories = [pkgs.nerd-fonts.jetbrains-mono pkgs.dejavu_fonts];
+      };
+    } ''
+      HOME=$TMPDIR rsvg-convert --zoom ${toString scale} ${claudePromptLabel} -o $out
+    '';
+  claudePromptStyle = pkgs.writeText "claude-prompt.css" ''
+    * {
+      font-family: "JetBrainsMono Nerd Font", "JetBrainsMono NF", monospace;
+      font-size: 16px;
+    }
+
+    window, #outer-box, #inner-box, #scroll {
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+    }
+
+    #input {
+      margin: 0;
+      min-height: 30px;
+      padding: 12px 18px 12px 166px;
+      border: 1px solid #7f849c;
+      border-radius: 10px;
+      background-color: #191919;
+      background-image: -gtk-scaled(url("file://${claudePromptLabelPng 1}"), url("file://${claudePromptLabelPng 2}"));
+      background-size: 150px 28px;
+      background-repeat: no-repeat;
+      background-position: 20px center;
+      color: #cdd6f4;
+      caret-color: #d97757;
+      box-shadow: none;
+      outline: none;
+    }
+
+    #input:focus {
+      border-color: #d97757;
+      box-shadow: none;
+    }
+
+    /* GTK's search magnifier would sit on top of the label */
+    #input image {
+      color: transparent;
+      -gtk-icon-transform: scale(0);
+    }
+  '';
+in
 with lib; {
   options = {
     modules.user.scripts.enable = mkEnableOption "Enable helper scripts";
@@ -43,7 +107,7 @@ with lib; {
         if ! [[ -d "$HOME/Pictures/screenshots/" ]]; then
             mkdir -p "$HOME/Pictures/screenshots/"
         fi
-        date_string=$(date +"%Y-%m-%d%H:%M:%S")
+        date_string=$(date +"%Y-%m-%d_%H:%M:%S")
         ${grim}/bin/grim -g "$(${slurp}/bin/slurp -w 0 -b 80808044)" - | tee "$HOME/Pictures/screenshots/$date_string.png" | ${wl-clipboard}/bin/wl-copy
       '')
 
@@ -123,28 +187,67 @@ with lib; {
         echo $! > "$PID_FILE"
       '')
 
-      (writeShellScriptBin "colorpicker" ''
-        ${hyprpicker}/bin/hyprpicker -a
-      '')
+      # Local speech-to-text: run once to start recording, again to transcribe with
+      # whisper.cpp and type the text into the focused window (works through ssh,
+      # since the remote side only sees keystrokes). Nothing is sent; Enter is yours.
+      (writeShellScriptBin "dictate" ''
+        STATE="''${XDG_RUNTIME_DIR:-/tmp}/dictate"
+        PID_FILE="$STATE.pid"
+        WAV="$STATE.wav"
+        MODEL_DIR="$HOME/.local/share/whisper"
+        MODEL="$MODEL_DIR/ggml-small.en.bin"
 
-      (writeShellScriptBin "addcookieexception" ''
-        nix run nixpkgs#sqlite -- ~/projects/nixconfig/userModules/firefox/permissions.sqlite "INSERT INTO moz_perms (origin,type,permission,expireType,expireTime,modificationTime) VALUES ('https://$1','cookie',1,0,0,1737570736582); INSERT INTO moz_perms (origin,type,permission,expireType,expireTime,modificationTime) VALUES ('http://$1','cookie',1,0,0,1737570736582)"
-      '')
+        notify() { ${libnotify}/bin/notify-send -t "''${2:-2000}" "Dictate" "$1"; }
 
-      (writeShellScriptBin "gfs" ''
-        fetch_output=$(git fetch 2>&1)
-        branches=$( echo "$fetch_output" | tail -n +2 | awk '{print $NF}' | sed 's|origin/||')
+        if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+            pid=$(cat "$PID_FILE")
+            kill -INT "$pid"
+            # Wait for pw-record to finish writing the wav header
+            while kill -0 "$pid" 2>/dev/null; do sleep 0.05; done
+            rm -f "$PID_FILE"
 
-        if [[ -z $branches ]]; then
-          echo "No branches found" >&2
-          exit 1
-        elif [[  $(echo $branches | wc -w) == 1  ]]; then
-          branch_to_switch_to="$branches"
-        else
-          branch_to_switch_to="$(echo "$branches" | ${fzf}/bin/fzf --cycle )"
+            # Whisper hallucinates words ("you", "Thank you.") from silence, so skip
+            # recordings that never get louder than background noise
+            peak=$(${ffmpeg}/bin/ffmpeg -hide_banner -i "$WAV" -af volumedetect -f null - 2>&1 \
+                | sed -nE 's/.*max_volume: (-?[0-9]+).*/\1/p')
+            if [ -z "$peak" ] || [ "$peak" -lt -45 ]; then
+                rm -f "$WAV"
+                notify "No speech detected"
+                exit 0
+            fi
+
+            notify "Transcribing..." 1000
+            # Drop whisper's non-speech markers like [BLANK_AUDIO] or (wind blowing)
+            text=$(${whisper-cpp}/bin/whisper-cli -m "$MODEL" -f "$WAV" -nt -np -sns -t 8 2>/dev/null \
+                | sed -E 's/\[[^]]*\]|\([^)]*\)//g' | tr '\n' ' ' | sed -E 's/ +/ /g; s/^ //; s/ $//')
+            rm -f "$WAV"
+
+            if [ -z "$text" ]; then
+                notify "No speech detected"
+                exit 0
+            fi
+            ${wtype}/bin/wtype -- "$text"
+            exit 0
+        fi
+        rm -f "$PID_FILE"
+
+        if ! [ -f "$MODEL" ]; then
+            notify "Downloading whisper model (one time)..." 5000
+            mkdir -p "$MODEL_DIR"
+            (cd "$MODEL_DIR" && ${whisper-cpp}/bin/whisper-cpp-download-ggml-model small.en) || {
+                notify "Model download failed"
+                exit 1
+            }
         fi
 
-        git switch "$branch_to_switch_to"
+        ${pipewire}/bin/pw-record --rate 16000 --channels 1 "$WAV" &
+        echo $! > "$PID_FILE"
+        notify "Listening... run again to stop"
+      '')
+
+      # RDP into the server's desktop over tailscale; extra args go straight to xfreerdp
+      (writeShellScriptBin "remoteserver" ''
+        exec ${freerdp}/bin/xfreerdp /v:server /u:senyc /d: /dynamic-resolution +clipboard /cert:tofu "$@"
       '')
 
       (writeShellScriptBin "ghid" ''
@@ -193,6 +296,66 @@ with lib; {
         echo "revert: first include title of commit in the body include sha"
         echo "chore: grunt tasks; no production code change, e.g. update .gitignore, nothing main user would see"
         echo "---------------------------------------------------------"
+      '')
+
+      (writeShellScriptBin "askclaude" ''
+        INPUT=$(printf "" | wofi --dmenu --prompt "Ask Claude:")
+
+        if [ -z "$INPUT" ]; then
+            exit 0
+        fi
+
+        encoded=$(printf '%s' "$INPUT" | ${jq}/bin/jq -sRr @uri)
+        firefox "https://claude.ai/new?q=$encoded" &
+      '')
+
+      # Asks Claude Desktop from any workspace. Claude's own Quick Entry only opens while its
+      # main window has focus, so prompt with wofi instead; Enter opens a new chat in the
+      # desktop app (Ctrl+N), pastes the prompt and sends it, landing you on that chat.
+      # Escape just closes the prompt.
+      (writeShellScriptBin "claudequick" ''
+        # "double" only fires on the second call within 350ms (double-tap Alt)
+        if [ "$1" = "double" ]; then
+            STAMP="''${XDG_RUNTIME_DIR:-/tmp}/claudequick"
+            NOW=$(date +%s%3N)
+            LAST=$(cat "$STAMP" 2>/dev/null || echo 0)
+            if [ $((NOW - LAST)) -ge 350 ]; then
+                echo "$NOW" >"$STAMP"
+                exit 0
+            fi
+            rm -f "$STAMP"
+        fi
+
+        # Pressing it again while the prompt is open closes it
+        pkill wofi && exit 0
+
+        TEXT=$(wofi --dmenu --prompt "Ask Claude" --width 900 --height 58 --style ${claudePromptStyle} </dev/null)
+        [ -z "$TEXT" ] && exit 0
+
+        MAIN=$(hyprctl clients -j | ${jq}/bin/jq -r '[.[] | select(.class == "com.anthropic.Claude" and (.floating | not))][0].address // empty')
+        [ -z "$MAIN" ] && exit 0
+
+        dsp() { hyprctl dispatch "$1" >/dev/null; }
+        key() { dsp "hl.dsp.send_shortcut({ mods = \"$1\", key = \"$2\", window = \"address:$MAIN\" })"; }
+
+        # Paste rather than type, keeping a text clipboard to put back afterwards
+        OLD=""
+        if ${wl-clipboard}/bin/wl-paste -l 2>/dev/null | grep -qx 'text/plain.*'; then
+            OLD=$(${wl-clipboard}/bin/wl-paste -n)
+        fi
+        printf '%s' "$TEXT" | ${wl-clipboard}/bin/wl-copy
+
+        dsp "hl.dsp.focus({ window = \"address:$MAIN\" })"
+        key CTRL n
+        sleep 0.3
+        key CTRL v
+        sleep 0.1
+        key "" Return
+
+        if [ -n "$OLD" ]; then
+            sleep 0.3
+            printf '%s' "$OLD" | ${wl-clipboard}/bin/wl-copy
+        fi
       '')
 
       (writeShellScriptBin "search" ''
