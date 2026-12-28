@@ -2,6 +2,7 @@
   inputs,
   outputs,
   host,
+  lib,
   ...
 }: let
   utils = import ../../nix/utils.nix {inherit inputs outputs;};
@@ -11,7 +12,6 @@
     "general"
     "greetd"
     "keyring"
-    "keepassxc"
     "network"
     "packages"
     "users"
@@ -19,6 +19,8 @@
     # "steam"
     "wayland"
     "pipewire"
+    "tailscale"
+    "nfs"
   ];
   userModules =
     [
@@ -26,9 +28,11 @@
       "firefox"
       "chromium"
       "cursor"
+      "ssh"
       "direnv"
       "waybar"
       "gh"
+      "gtk"
       "dev"
       "git"
       "foot"
@@ -36,6 +40,8 @@
       "scripts"
       "wofi"
       "zsh"
+      "starship"
+      "tmux"
     ]
     ++ map (i: "hypr${i}") ["idle" "paper" "lock" "land"];
 in
@@ -53,12 +59,17 @@ in
           home = rec {
             username = "senyc";
             homeDirectory = "/home/${username}";
-            stateVersion = "23.11";
+            stateVersion = "25.05";
           };
 
           programs.home-manager.enable = true;
         };
       };
     };
+
+    # nixos-rebuild picks the host by hostname. "nixos" is the desktop, whose
+    # unencrypted disk layout can't boot this machine
+    networking.hostName = lib.mkForce host;
+
     system.stateVersion = "23.11";
   }
