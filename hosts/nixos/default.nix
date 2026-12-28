@@ -19,7 +19,7 @@
     "wayland"
     "tailscale"
     "nfs"
-    "steam"
+    # "steam"
     "pinetime"
   ];
   userModules =

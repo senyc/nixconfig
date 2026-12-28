@@ -16,10 +16,9 @@
     "packages"
     "users"
     "containerization"
-    "steam"
+    # "steam"
     "wayland"
     "pipewire"
-    "stayProductive"
   ];
   userModules =
     [
