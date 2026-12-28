@@ -13,27 +13,24 @@ with lib; {
   config = mkIf config.modules.user.packages.enable {
     # Allow certain unfree user-level packages
     allowedUnfree = [
-      "slack"
       "spotify"
       "obsidian"
       "discord"
+      "discord-unwrapped"
     ];
 
     nixpkgs.overlays = [outputs.overlays.addPackages];
 
     home.packages = with pkgs; [
-      vlc
       obsidian
-      aspell
       discord
+      godot
       vlc
-      aspellDicts.en
-      chromium
       yubikey-manager
       pavucontrol
       qalculate-qt
       senyc-nvimconfig
-      slack
+      claude-desktop
       spotify
     ];
   };

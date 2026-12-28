@@ -1,6 +1,7 @@
 {
   inputs,
   outputs,
+  host,
   ...
 }: let
   utils = import ../../nix/utils.nix {inherit inputs outputs;};
@@ -9,6 +10,7 @@
     "diskOld"
     "general"
     "greetd"
+    "keyring"
     "network"
     "packages"
     "users"
@@ -17,11 +19,14 @@
     "wayland"
     "tailscale"
     "nfs"
+    "steam"
+    "pinetime"
   ];
   userModules =
     [
       "unfreePackages"
       "firefox"
+      "chromium"
       "foot"
       "waybar"
       "cursor"
@@ -37,8 +42,7 @@
       "zsh"
       "starship"
       "tmux"
-      "ranger"
-      "flameshot"
+      "pinetime"
     ]
     ++ map (i: "hypr${i}") [
       "idle" "paper" "lock" "land"
@@ -52,7 +56,7 @@ in
     ];
 
     home-manager = {
-      extraSpecialArgs = {inherit inputs outputs;};
+      extraSpecialArgs = {inherit inputs outputs host;};
       users = {
         "senyc" = utils.addUserModules userModules {
           home = rec {
@@ -64,6 +68,9 @@ in
         };
       };
     };
+
+    # Desktop is on ethernet; the idle wifi on the RTL8852CE fights its bluetooth for the radio
+    boot.blacklistedKernelModules = ["rtw89_8852ce"];
 
     system.stateVersion = "23.11";
   }

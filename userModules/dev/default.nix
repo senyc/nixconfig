@@ -8,20 +8,10 @@
     modules.user.dev.enable = lib.mkEnableOption "Enable developer packages";
   };
   config = lib.mkIf config.modules.user.dev.enable {
-    # allowedUnfree = ["terraform"];
-    allowedUnfree = ["postman" "claude-code" "ngrok" "idea"];
+    allowedUnfree = ["claude-code"];
 
     home.packages = with pkgs; [
-      # terraform
-      act
-      ngrok
-      postman
-      bun
-      gimp
-      jetbrains.idea
-      doctl
-      caddy
-      inkscape
+      android-tools
       nmap
       claude-code
       fzf
@@ -29,13 +19,7 @@
       dig
       hyprpicker
       qpdf
-      kubectl
-      stripe-cli
-      kubernetes-helm
-      linode-cli
       sqlite
-      stern
-      yarn
       yq
     ];
   };

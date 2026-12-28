@@ -11,9 +11,12 @@
   config = lib.mkIf config.modules.user.work.enable {
     # Enable work unfree packages
     nixpkgs.overlays = [outputs.overlays.addPackages];
-    allowedUnfree = ["upwork" "zoom" "vscode"];
+    allowedUnfree = ["slack" "upwork" "zoom" "vscode"];
     home.packages = with pkgs; [
       goose
+      kubectl
+      slack
+      stern
       zoom-us
       vscode
       peek
@@ -21,5 +24,7 @@
       flameshot
       upwork
     ];
+    programs.tmux.tmuxinator.enable = true;
+    programs.zsh.shellAliases.k = "kubectl";
   };
 }

@@ -22,7 +22,6 @@
       };
       defaultKeymap = "emacs";
       shellAliases = {
-        k = "kubectl";
         g = "git";
         la = "ls -a";
         gca = "git commit --amend";

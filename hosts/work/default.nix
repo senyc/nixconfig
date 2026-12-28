@@ -1,6 +1,7 @@
 {
   inputs,
   outputs,
+  host,
   ...
 }: let
   utils = import ../../nix/utils.nix {inherit inputs outputs;};
@@ -19,6 +20,7 @@
   ];
   userModules = [
     "firefox"
+    "chromium"
     "tmux"
     "cursor"
     "dev"
@@ -50,7 +52,7 @@ in
     };
 
     home-manager = {
-      extraSpecialArgs = {inherit inputs outputs;};
+      extraSpecialArgs = {inherit inputs outputs host;};
       users = {
         "senyc" = utils.addUserModules userModules {
           home = rec {
