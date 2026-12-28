@@ -18,9 +18,8 @@ with lib; {
         efi.canTouchEfiVariables = true;
         systemd-boot.editor = false;
       };
-      initrd = {
-        systemd.enable = true;
-      };
+      # Realtek BT controllers stall/drop audio when btusb autosuspends them
+      extraModprobeConfig = "options btusb enable_autosuspend=N";
     };
 
     hardware.bluetooth = {

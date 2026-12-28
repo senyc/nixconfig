@@ -11,5 +11,10 @@ with lib; {
       default = [];
     };
   };
-  config.nixpkgs.config.allowUnfreePredicate = p: elem (getName p) config.allowedUnfree;
+  # The prefix match covers unfree sources that are checked separately from their
+  # package, such as upwork's "upwork_<version>_amd64.deb"
+  config.nixpkgs.config.allowUnfreePredicate = p: let
+    name = getName p;
+  in
+    any (allowed: name == allowed || hasPrefix "${allowed}_" name) config.allowedUnfree;
 }

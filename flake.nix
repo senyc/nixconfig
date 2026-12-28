@@ -12,8 +12,8 @@
     home-manager = {
       url = "github:nix-community/home-manager";
     };
-    nur = {
-      url = "github:nix-community/NUR";
+    claude-desktop = {
+      url = "github:aaddrick/claude-desktop-debian";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

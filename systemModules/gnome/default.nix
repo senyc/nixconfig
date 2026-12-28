@@ -17,12 +17,12 @@
             "org/gnome/desktop/interface" = {
               overlay-scrolling = false;
             };
-            "org/ghome/desktop/peripherals/mouse" = {
+            "org/gnome/desktop/peripherals/mouse" = {
               accel-profile = "flat";
               natural-scroll = false;
             };
-            "org/ghome/desktop/peripherals/touchpad" = {
-              two-fonger-scrolling-enabled = true;
+            "org/gnome/desktop/peripherals/touchpad" = {
+              two-finger-scrolling-enabled = true;
             };
             "org/gnome/desktop/wm/keybindings" = {
               switch-to-workspace-1 = ["<Super>e"];

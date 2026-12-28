@@ -9,20 +9,30 @@
   config = lib.mkIf config.modules.user.ssh.enable {
     programs.ssh = {
       enable = true;
-      matchBlocks = {
+      enableDefaultConfig = false;
+      settings = {
         "github.com" = {
-          hostname = "github.com";
-          user = "git";
-          identityFile = [
+          Hostname = "github.com";
+          User = "git";
+          IdentityFile = [
             "~/.ssh/id_ecdsa_sk"
             "~/.ssh/id_ed25519_sk"
             # "~/.ssh/id_personal"
           ];
         };
         "*" = {
-          setEnv = {
-            TERM = "xterm-256color";
-          };
+          SetEnv.TERM = "xterm-256color";
+          # Previous home-manager defaults, kept to preserve behavior
+          ForwardAgent = false;
+          AddKeysToAgent = "no";
+          Compression = false;
+          ServerAliveInterval = 0;
+          ServerAliveCountMax = 3;
+          HashKnownHosts = false;
+          UserKnownHostsFile = "~/.ssh/known_hosts";
+          ControlMaster = "no";
+          ControlPath = "~/.ssh/master-%r@%n:%p";
+          ControlPersist = "no";
         };
       };
       extraConfig = ''

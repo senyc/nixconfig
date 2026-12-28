@@ -9,6 +9,9 @@
   config = lib.mkIf config.modules.user.chromium.enable {
     programs.chromium = {
       enable = true;
+      commandLineArgs = [
+        "--enable-features=Vulkan"
+      ];
       extensions = [
         {
           id = "dbepggeogbaibhgnhhndojpepiihcmeb";

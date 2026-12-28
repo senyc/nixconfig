@@ -10,10 +10,12 @@
   config = lib.mkIf config.modules.user.git.enable {
     programs.git = {
       enable = true;
-      userName = "senyc";
-      userEmail = "95313103+senyc@users.noreply.github.com";
       ignores = ["local.env"];
-      extraConfig = {
+      settings = {
+        user = {
+          name = "senyc";
+          email = "95313103+senyc@users.noreply.github.com";
+        };
         core = {
           pager = "less";
         };
@@ -71,33 +73,9 @@
                       exit 1
                   fi
               fi
-
-              if ! which aspell > /dev/null; then
-                  echo "Please install aspell for proper spell checking" >&2
-                  exit 1
-              fi
-
-              # Checking for misspelled words
-              misspelled_words="$(cat "$1" | ${pkgs.aspell}/bin/aspell --list --lang=en_US | tr '\n' ' ')"
-              if [ -n "$misspelled_words" ]; then
-                  echo "Found misspelled words: $misspelled_words" >&2
-                  echo "Would you like to commit anyways [y|n]"
-                  read -r < /dev/tty
-                  if [[ "$REPLY" == 'y' ]] || [[ "$REPLY" == 'Y' ]]; then
-                    echo "skipping..."
-                  else
-                    echo "Please fix the spelling mistakes and commit your changes again" >&2
-                    exit 1
-                  fi
-              fi
             '';
         };
       };
     };
-
-    # Adds English dictionary for aspell
-    home.packages = [
-      pkgs.aspellDicts.en
-    ];
   };
 }

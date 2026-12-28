@@ -20,9 +20,18 @@
       escapeTime = 10;
       disableConfirmationPrompt = true;
       newSession = false;
-      tmuxinator = {
-        enable = true;
-      };
+      # tmux 3.8 segfaults in choose-tree when a session is killed from it,
+      # taking the whole server down. Fixed upstream after 3.8 (issue 5728).
+      package = pkgs.tmux.overrideAttrs (old: {
+        patches =
+          (old.patches or [])
+          ++ [
+            (pkgs.fetchpatch {
+              url = "https://github.com/tmux/tmux/commit/0985de0bc6fbfb7778b95803beb3f0c22734db84.patch";
+              hash = "sha256-bkFA0/d1I6x2aBF2+lBg8fX9b62TLqPLSkcQTzaEJWE=";
+            })
+          ];
+      });
       plugins = with pkgs; [
         tmuxPlugins.yank
       ];

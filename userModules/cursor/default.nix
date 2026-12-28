@@ -11,6 +11,7 @@ with lib; {
 
   config = lib.mkIf config.modules.user.cursor.enable {
     home.pointerCursor = {
+      enable = true;
       package = pkgs.bibata-cursors;
       name = "Bibata-Modern-Classic";
       size = 16;
