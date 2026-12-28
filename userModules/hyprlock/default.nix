@@ -15,7 +15,7 @@
 
     getnotifcation = writeShellScript "getnotifcation.sh" ''
       output=$(${mako}/bin/makoctl list)
-      app_names=$(echo "$output" | grep -oP "(?<=App name: ).*" | tr "\n" ", " | sed "s/,$//")
+      app_names=$(echo "$output" | grep -oP "(?<=App name: ).*" | ${gawk}/bin/awk '{ if (!c[$0]++) o[n++] = $0 } END { for (i = 0; i < n; i++) printf "%s%s%s", (i ? ", " : ""), o[i], (c[o[i]] > 1 ? " ×" c[o[i]] : "") }')
       if [[ -n $app_names ]]; then
         echo "󰂚<span color='red'><sup></sup></span> $app_names"
       else
@@ -32,7 +32,7 @@
           };
           background = [
             {
-              path = "${../../backgrounds/city.png}";
+              path = "${import ../../nix/wallpaper.nix}";
               blur_passes = 1;
             }
           ];

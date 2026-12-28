@@ -8,7 +8,7 @@
   };
 
   config = let
-    wallpaper = ../../backgrounds/foggy_highland_trees_loch_tay.jpg;
+    wallpaper = import ../../nix/wallpaper.nix;
   in
     lib.mkIf config.modules.user.hyprpaper.enable {
       services.hyprpaper = {
