@@ -2,7 +2,6 @@
   pkgs,
   config,
   lib,
-  host,
   ...
 }: {
   options = {
@@ -12,6 +11,10 @@
     pointer = config.home.pointerCursor;
   in
     lib.mkIf config.modules.user.hyprland.enable {
+      # Hyprland writes its own example hyprland.lua when none exists, replace it
+      # rather than failing activation
+      xdg.configFile."hypr/hyprland.lua".force = true;
+
       wayland.windowManager.hyprland = {
         enable = true;
         configType = "lua";
@@ -67,11 +70,11 @@
             };
           };
 
-          # Desktop monitor supports 75Hz; other hosts use Hyprland's default
-          monitor = lib.mkIf (host == "nixos") {
-            output = "DP-3";
-            mode = "2560x1440@75";
-            position = "0x0";
+          # Any monitor on any host: highest resolution, then its highest refresh rate
+          monitor = {
+            output = "";
+            mode = "highres";
+            position = "auto";
             scale = 1;
           };
 
@@ -99,17 +102,16 @@
             {
               match.class = "^(.blueman-manager-wrapped)$";
               float = true;
-              # I don't think the size works w/ever
-              size = "50% 50%";
+              size = ["monitor_w * 0.5" "monitor_h * 0.5"];
             }
             {
               match.title = "^(Qalculate!)$";
-              size = "50% 50%";
+              size = ["monitor_w * 0.5" "monitor_h * 0.5"];
             }
             {
               match.class = "^(org.pulseaudio.pavucontrol)$";
               float = true;
-              size = "50% 50%";
+              size = ["monitor_w * 0.5" "monitor_h * 0.5"];
             }
             # Claude Desktop's main window. Ruling only the tiled window (rather than
             # exec'ing the app onto 7) keeps the floating Quick Entry popup off workspace 7
@@ -246,6 +248,9 @@
           hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl play-pause"), { locked = true })
           hl.bind("XF86AudioNext", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl next"), { locked = true })
           hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("${pkgs.playerctl}/bin/playerctl previous"), { locked = true })
+
+          hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl --class=backlight set +5%"), { locked = true, repeating = true })
+          hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl --class=backlight set 5%-"), { locked = true, repeating = true })
 
           hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("${pkgs.pamixer}/bin/pamixer -i 2"), { locked = true, repeating = true })
           hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("${pkgs.pamixer}/bin/pamixer -d 2"), { locked = true, repeating = true })
