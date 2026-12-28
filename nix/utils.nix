@@ -37,7 +37,10 @@ in {
   mkHosts = let
     mkHost = dev: {
       ${dev} = inputs.nixpkgs.lib.nixosSystem {
-        specialArgs = {inherit inputs outputs;};
+        specialArgs = {
+          inherit inputs outputs;
+          host = dev;
+        };
         modules = [
           ../hosts/${dev}
         ];
